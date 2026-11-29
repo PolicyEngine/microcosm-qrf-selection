@@ -6,10 +6,23 @@ import sys
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import report_tables as RT  # noqa: E402
+
+
+@pytest.mark.parametrize("flags,message", [
+    (["--private"], "--private requires an --out path outside the repository"),
+    (["--source", str(RT.ROOT / "results")], "repository output requires --source results/public"),
+])
+def test_report_rejects_private_input_or_sections_at_public_output(flags, message, monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["report_tables.py", *flags])
+    with pytest.raises(SystemExit) as error:
+        RT.main()
+    assert error.value.code == 2
+    assert message in capsys.readouterr().err
 
 
 def compact_rows():
@@ -116,9 +129,9 @@ def test_production_table_uses_the_ratio_only_on_its_own_puf_row():
         "prod_sel_vs_honest": [9.0, 9.0, 9.0, 0.4, 0.5, -0.6],
     })
     lines = RT.production_vs_held_out(rows).splitlines()
-    outside = next(l for l in lines if l.startswith("| US outside"))
-    ratio = next(l for l in lines if l.startswith("| PUF chain, adaptive"))
-    drawn = next(l for l in lines if l.startswith("| PUF chain, %"))
+    outside = next(line for line in lines if line.startswith("| US outside"))
+    ratio = next(line for line in lines if line.startswith("| PUF chain, adaptive"))
+    drawn = next(line for line in lines if line.startswith("| PUF chain, %"))
     assert "| 3 | 2 | 2.00 | 2.50 |" in outside  # no ratio values in the outside-chain row
     assert "| 3 | 3 | 5.00 | 0.50 |" in ratio
     assert "| 3 | 2 | 5.00 | 50.00 |" in drawn
@@ -126,5 +139,5 @@ def test_production_table_uses_the_ratio_only_on_its_own_puf_row():
 
 def test_hazards_list_each_remedy_that_worsens_pinball():
     text = RT.remedy_hazards(compact_rows(), targets_rows())
-    assert len([l for l in text.splitlines() if "| uk_lcfs | b |" in l]) == len(RT.REMEDY_NAMES)
+    assert len([line for line in text.splitlines() if "| uk_lcfs | b |" in line]) == len(RT.REMEDY_NAMES)
     assert "not_material" not in text

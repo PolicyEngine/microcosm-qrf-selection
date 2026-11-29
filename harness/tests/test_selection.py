@@ -70,7 +70,6 @@ def test_capture_matches_real_fit():
             np.testing.assert_array_equal(tm.gate.predict_proba(Xp), ct.gate.predict_proba(Xp))
         y = table[target].to_numpy(dtype=np.float64)
         X = table[list(ct.columns)].to_numpy(dtype=np.float64)
-        w = table["w"].to_numpy(dtype=np.float64)
         for sign, forest, record in ((1, tm.positive, ct.positive), (-1, tm.negative, ct.negative)):
             if forest is None:
                 assert record is None
@@ -244,6 +243,25 @@ def test_binary_target_has_no_selection(tmp_path):
     for f in doc["folds"]:
         tot = f["targets"]["flag"]["signs"]["1"]["variants"]["1"]["totals"]
         assert tot["adaptive"]["pooled"] == tot["honest"]["pooled"]
+
+
+def test_stage_accepts_a_variant_without_leaf_one_and_checks_resume_settings(tmp_path):
+    table = synthetic_table(500)
+    path = tmp_path / "run.json"
+    args = ("t", table, ["x1", "x2", "x3"], ["zip"], "w")
+    kwargs = {"out_path": path, "seed": 7, "n_estimators": 2, "folds": 2, "variants": (5,)}
+    result = S.run_stage(*args, **kwargs)
+    assert len(result["folds"]) == 2
+    assert S.run_stage(*args, **kwargs) == result
+    with pytest.raises(ValueError, match="matching run settings"):
+        S.run_stage(*args, **kwargs, smoothing=True)
+
+
+def test_stage_uses_the_captured_zero_tolerance(tmp_path):
+    table = synthetic_table(50).assign(small=0.25)
+    doc = S.run_stage("t", table, ["x1"], ["small"], "w", seed=1, n_estimators=2,
+                      folds=2, out_path=tmp_path / "f.json", zero_atol=0.5)
+    assert all(not fold["targets"]["small"]["signs"] for fold in doc["folds"])
 
 
 def test_production_set_equal_to_heldout_matches():
@@ -478,7 +496,10 @@ def test_quantile_formula_depends_on_the_scale_of_fractional_masses():
     values = np.array([1.0, 2.0, 3.0, 100.0])
     grid = np.linspace(0, 1, 201)
     assert np.all(S.forest_quantiles(values, np.full(4, 0.2), grid) == 100.0)  # total mass below one
-    area = lambda m: np.trapezoid(S.forest_quantiles(values, m, grid), grid)
+
+    def area(masses):
+        return np.trapezoid(S.forest_quantiles(values, masses, grid), grid)
+
     assert area(np.full(4, 1000.0)) == pytest.approx(values.mean(), rel=1e-2)
     assert abs(area(np.full(4, 0.4)) - values.mean()) > 0.2 * values.mean()
 

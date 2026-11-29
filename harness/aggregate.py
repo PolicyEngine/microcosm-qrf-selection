@@ -46,7 +46,10 @@ def keys() -> list[str]:
     for old, new in SUPERSEDED_BY.items():
         if new in out:
             done = len(json.loads((ROOT / f"results/selection_{new}.json").read_text())["folds"])
-            out.remove(old if done >= FOLDS and old in out else new)
+            if done < FOLDS:
+                out.remove(new)
+            elif old in out:
+                out.remove(old)
     return out
 
 

@@ -59,7 +59,8 @@ def main() -> None:
     ap.add_argument("--quantiles", action="store_true")
     ap.add_argument("--only", nargs="+")
     ap.add_argument("--no-production", action="store_true")
-    ap.add_argument("--tag", default="")
+    ap.add_argument("--tag", default="",
+                    help="use a new output tag when changing inputs or settings")
     ap.add_argument("--train-fraction", type=float, default=1.0,
                     help="thin each fold's training donors to this share first")
     ap.add_argument("--draw-means", action="store_true",
@@ -85,7 +86,8 @@ def main() -> None:
         seed=int(meta["seed"]), n_estimators=int(meta["n_estimators"]), out_path=out,
         groups=groups, folds=args.folds, variants=tuple(args.variants),
         quantiles=args.quantiles, only=args.only,
-        max_samples_leaf=meta.get("max_samples_leaf"), meta=run_meta, production=prod,
+        max_samples_leaf=meta.get("max_samples_leaf"), zero_atol=meta.get("zero_atol"),
+        meta=run_meta, production=prod,
         train_fraction=args.train_fraction,
         draw_grid=S._qrf_module()._QUANTILE_GRID if args.draw_means else None,
         full_variants=tuple(args.full_variants), smoothing=args.smoothing)

@@ -44,6 +44,7 @@ byte-identical copies from qrf-moop-shortfall at dba3940) unchanged.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import sys
@@ -919,14 +920,15 @@ def analyse_fold(table, predictors, targets, weights, *, train, rec, seed, n_est
                 + "; ".join(s["skipped"] for s in rec_out["signs"].values() if "skipped" in s)
                 + f" ({time.time() - t0:.0f}s)")
             continue
-        sel = sum(s["variants"]["1"]["totals"]["adaptive"]["pooled"]
-                  - s["variants"]["1"]["totals"]["honest"]["pooled"]
+        variant = str(variants[0])
+        sel = sum(s["variants"][variant]["totals"]["adaptive"]["pooled"]
+                  - s["variants"][variant]["totals"]["honest"]["pooled"]
                   for s in rec_out["signs"].values())
         denom = rec_out["reported"] if rec_out["reported"] else float("nan")
-        msg = f"  {target}: {ct.regime}, selection {100 * sel / denom:+.2f}% of reported"
+        msg = f"  {target}: {ct.regime}, contrast {100 * sel / denom:+.2f}% of reported"
         if production is not None and rec_out["signs"]:
-            psel = sum(s["extra"]["production"]["variants"]["1"]["totals"]["adaptive"]["pooled"]
-                       - s["extra"]["production"]["variants"]["1"]["totals"]["honest"]["pooled"]
+            psel = sum(s["extra"]["production"]["variants"][variant]["totals"]["adaptive"]["pooled"]
+                       - s["extra"]["production"]["variants"][variant]["totals"]["honest"]["pooled"]
                        for s in rec_out["signs"].values())
             pden = rec_out["production"]["drawn_total"] or float("nan")
             msg += f"; production {100 * psel / pden:+.2f}% of drawn"
@@ -953,20 +955,32 @@ def run_stage(name, table, predictors, targets, weights, *, seed, n_estimators, 
               groups=None, folds=5, variants=(1,), quantiles=False, only=None,
               fold_ids=None, fold_seeds=None, max_samples_leaf=None, meta=None,
               production=None, train_fraction=1.0, draw_grid=None, full_variants=(),
-              smoothing=False):
+              smoothing=False, zero_atol=None):
     """All folds of one stage; resumable (finished folds are kept).
 
     ``train_fraction`` below 1 thins each fold's training donors first. The
     scaling check uses it to see how selection moves with the donor count.
     """
     out_path = Path(out_path)
+    fold_id_hash = (None if fold_ids is None else
+                    hashlib.sha256(np.asarray(fold_ids, dtype=np.int64).tobytes()).hexdigest())
+    settings = {"fold_count": folds, "only": None if only is None else sorted(set(only)),
+                "max_samples_leaf": max_samples_leaf, "zero_atol": zero_atol,
+                "production": production is not None,
+                "draw_grid": None if draw_grid is None else np.asarray(draw_grid).tolist(),
+                "full_variants": list(full_variants), "smoothing": smoothing,
+                "fold_ids_sha256": fold_id_hash,
+                "fold_seeds": None if fold_seeds is None else np.asarray(fold_seeds).tolist()}
+    header = {"stage": name, "meta": meta or {}, "predictors": list(predictors),
+              "targets": list(targets), "seed": int(seed), "n_estimators": int(n_estimators),
+              "variants": list(variants), "quantiles": bool(quantiles),
+              "train_fraction": float(train_fraction)}
     if out_path.exists():
         doc = json.loads(out_path.read_text())
+        if doc.get("settings") != settings or any(doc.get(k) != v for k, v in header.items()):
+            raise ValueError(f"{out_path}: cannot verify matching run settings. Use a new --tag.")
     else:
-        doc = {"stage": name, "meta": meta or {}, "predictors": list(predictors),
-               "targets": list(targets), "seed": int(seed), "n_estimators": int(n_estimators),
-               "variants": list(variants), "quantiles": bool(quantiles),
-               "train_fraction": float(train_fraction), "folds": []}
+        doc = {**header, "settings": settings, "folds": []}
     done = {f["fold"] for f in doc["folds"]}
     if fold_ids is None:
         fold_ids = assign_folds(len(table), groups, folds, seed)
@@ -981,7 +995,7 @@ def run_stage(name, table, predictors, targets, weights, *, seed, n_estimators, 
         res = analyse_fold(table, predictors, targets, weights, train=train,
                            rec=fold_ids == k, seed=fold_seed, n_estimators=n_estimators,
                            groups=groups, variants=variants, quantiles=quantiles, only=only,
-                           max_samples_leaf=max_samples_leaf,
+                           max_samples_leaf=max_samples_leaf, zero_atol=zero_atol,
                            log=lambda s: print(s, flush=True), production=production,
                            draw_grid=draw_grid, full_variants=full_variants,
                            smoothing=smoothing)

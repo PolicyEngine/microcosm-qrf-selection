@@ -213,13 +213,15 @@ The harness grows its forests with `max_samples_leaf=1` because it reads
 leaves through `apply` and bootstrap counts, never through stored samples;
 the stored-sample setting changes no split
 (`test_stored_leaf_samples_leave_trees_unchanged`), and on near-discrete
-targets `None` padded the stored samples to tens of gigabytes. One check per
-sign forest still calls quantile-forest's own `predict` with every sample
-stored and matches the harness's pooled total. A target whose training fold
-holds one donor of a sign cannot pass the gate's stratified early-stopping
-split (HistGradientBoosting turns early stopping on above 10,000 rows); the
-harness drops that target from that fold's fit and records why. Every test
-in `harness/tests` passes (`pytest harness/tests`, run on every push).
+targets `None` padded the stored samples to tens of gigabytes. For sign
+forests with at most 50,000 bootstrap rows, the harness checks its pooled
+total against quantile-forest's own `predict` with every sample stored.
+A target whose training fold holds one donor of a sign cannot pass the gate's
+stratified early-stopping split (HistGradientBoosting turns early stopping on
+above 10,000 rows). The harness drops that target from that fold's fit and
+records why. Every test
+in `harness/tests` passes (`pytest harness/tests`, run on pull requests and
+pushes to `main`).
 
 ### A known-answer check
 
@@ -959,9 +961,10 @@ one's code reference and reason to `results/public/coverage.csv`.
 | declared but absent from the release | 2 | 19 |
 | QRF target this analysis cannot rebuild | 0 | 2 |
 
-The 219 measured targets split in these public files into 171 reported, 26
-suppressed for resting on fewer than 50 nonzero training donors, and 22
-trained on the SPI tape, which only the private addendum reports.
+The 219 targets classified as `measured` entered the harness. The public
+files report 171 results, suppress 26 targets under the donor-count rule, and
+withhold 22 SPI-trained targets. The suppressed group includes targets whose
+folds produced no usable contrast.
 
 The two targets this analysis cannot rebuild are prior-year income fills.
 `employment_income_last_year` is the first target of its stage's joint QRF;
@@ -1008,8 +1011,8 @@ target of the same joint QRF and conditions on the dropped first target.
 - **Standard errors and the threshold.** The five folds' training sets
   overlap, so a fold standard error understates sampling uncertainty. The
   materiality threshold screens and does not test: with no contrast at all
-  and independent folds, a five-fold mean clears one standard error about 37%
-  of the time, before the 0.5% floor.
+  and independent, identically distributed normal fold estimates, a five-fold
+  mean clears one standard error about 37% of the time, before the 0.5% floor.
 - **Before levelling and calibration.** These numbers measure what the
   forests impute. Later build steps (the LCFS division levelling in section 4
   and each build's calibration to administrative targets) act on those draws.
@@ -1119,6 +1122,8 @@ The path constants at the top of each capture script say where each input
 goes. With them in place:
 
 ```bash
+mkdir -p logs results
+
 # Rebuild each production fit's donors, settings and recipients
 python harness/capture_us.py --stages <refresh stages> --out results/capture_us.json
 python harness/capture_us_acs_rent.py --out results/capture_us_acs_rent.json
@@ -1130,7 +1135,9 @@ python harness/capture_uk_was.py --out results/capture_uk_was.json
 python harness/capture_uk_release.py salary_sacrifice   # and the other FRS-trained fits
 
 # The same-tree test on every fit, then the remedies where the contrast is material
-python harness/run_selection.py scf_net_worth           # one fit; run_*_batch.sh run the rest
+python harness/run_selection.py scf_net_worth
+python harness/run_selection.py puf_chain_twin
+# Use run_*_batch.sh for the other base fits.
 python harness/aggregate.py && python harness/remedies_plan.py
 zsh harness/run_remedies.sh results/remedies_plan.txt
 
@@ -1148,6 +1155,7 @@ zsh harness/run_draw_means.sh
 zsh harness/run_full_size.sh results/remedies_plan.txt
 
 # Every table and public file
+python harness/inventory_totals.py --out results/inventory_totals.csv
 zsh harness/make_tables.sh
 ```
 

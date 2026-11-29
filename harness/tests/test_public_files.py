@@ -1,7 +1,7 @@
 """Invariants of the public result files (``results/public/``).
 
-They need no survey data, so CI runs them on every push. For every row of
-every public file:
+They need no survey data, so CI runs them on pull requests and pushes to main.
+For every row of every public file:
 
 - no fit whose donors are the HMRC SPI tape appears (``export_public.py``
   holds those results until HMRC has had its ten working days' notice);
@@ -24,6 +24,7 @@ every public file:
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -31,6 +32,10 @@ import pandas as pd
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "harness"))
+
+import export_public as export  # noqa: E402
+
 PUBLIC = ROOT / "results/public"
 SPI_DONOR_KEYS = {"uk_spi_stage1", "uk_property_finance"}
 RESULT_FILES = ("all_targets.csv", "remedies.csv", "remedies_compact.csv", "scaling.csv",
@@ -40,15 +45,36 @@ SUPPLEMENTS = ("remedies.csv", "remedies_compact.csv", "scaling.csv", "full_size
 RESULT_PREFIXES = ("sel_", "prod_", "own_", "adaptive_", "honest_", "effect",
                    "residual_", "vs_reported", "pinball", "coverage", "material",
                    "selection", "ratio", "honest fills", "min_samples_leaf",
-                   "weighted_leaves", "smoothing", "contrast", "n_fit", "estimated")
+                   "weighted_leaves", "mass_effect", "smoothing", "contrast", "n_fit",
+                   "estimated", "note")
 SUPPRESS_BELOW = 50
 
 
 def load(name: str) -> pd.DataFrame:
     path = PUBLIC / name
-    if not path.exists():
-        pytest.skip(f"{name} not built")
+    assert path.is_file(), f"missing public result file: {name}"
     return pd.read_csv(path)
+
+
+def test_suppression_blanks_skip_diagnostics_with_exact_counts():
+    targets = pd.DataFrame({
+        "key": ["fit", "fit"], "target": ["a", "b"],
+        "note": ["an empty half (n=4 donors of sign 1)", "diagnostic"],
+    })
+    counts = targets[["key", "target"]].assign(n_train_nonzero=[float("nan"), 50])
+    out = export.suppress_rare(targets, counts)
+    assert pd.isna(out.loc[0, "note"])
+    assert out.loc[1, "note"] == "diagnostic"
+
+
+def test_export_rejects_private_directory_inside_repo(tmp_path, monkeypatch, capsys):
+    alias = tmp_path / "public-alias"
+    alias.symlink_to(PUBLIC, target_is_directory=True)
+    monkeypatch.setattr(sys, "argv", ["export_public.py", "--private-dir", str(alias)])
+    with pytest.raises(SystemExit) as error:
+        export.main()
+    assert error.value.code == 2
+    assert "--private-dir must be outside the repository" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("name", RESULT_FILES)

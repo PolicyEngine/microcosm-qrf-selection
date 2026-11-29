@@ -3,11 +3,11 @@
 Microcosm builds PolicyEngine's microdata, and its `RegimeGatedQRF` imputes
 hundreds of survey variables onto the population frame. Each amount forest
 fills its leaves with the same rows that chose its splits. This repository
-compares that adaptive fill with an honest fill of the same trees on the
-targets the production build imputes, splits the contrast into selection and
-the fills' different smoothing (exactly on synthetic data; on real data the
-split's estimate fails its controls, so it is not established), and measures
-how four remedies change the totals and the quantile fit.
+inventories the production QRF outputs and compares that adaptive fill with
+an honest fill of the same trees where the amount fit could be rebuilt. The
+harness splits the contrast into selection and smoothing on synthetic data.
+The estimated split fails its controls on real data. The harness also
+measures how four remedies change the totals and the quantile fit.
 
 Start with [REPORT.md](REPORT.md). `results/public/TABLES.md` lists every
 reported target, and the CSVs beside it hold the numbers.
@@ -51,7 +51,8 @@ reported target, and the CSVs beside it hold the numbers.
   nonzero training donors shows no result.
 
 `harness/export_public.py` applies these rules, and
-`harness/tests/test_public_files.py` checks them on every push.
+`harness/tests/test_public_files.py` checks the committed public files on pull
+requests and pushes to `main`.
 
 ## Running it
 
@@ -59,7 +60,7 @@ The measurements ran on Python 3.14.7 with the versions in
 `requirements.txt`, which pins Microcosm at 67ee2ddf3.
 
 ```bash
-uv venv --python 3.14+gil .venv
+uv venv --python 3.14.7 .venv
 uv pip install --python .venv/bin/python -r requirements.txt
 .venv/bin/python -m pytest harness/tests
 ```
@@ -68,6 +69,9 @@ The tests use synthetic data and the public result files. Rerunning the
 measurements also needs the pinned surveys and releases; REPORT.md section 10
 gives the commands, and the path constants at the top of each capture script
 say where each input goes.
+
+Use a fresh `--tag` when changing inputs or options for a selection run.
+Use a fresh tag to rerun legacy output files that lack saved run settings.
 
 ## License
 

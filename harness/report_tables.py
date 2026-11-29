@@ -574,6 +574,11 @@ def main() -> None:
     ap.add_argument("--out", type=Path, default=ROOT / "results/public/TABLES.md")
     ap.add_argument("--private", action="store_true")
     args = ap.parse_args()
+    if args.out.resolve().is_relative_to(ROOT):
+        if args.private:
+            ap.error("--private requires an --out path outside the repository")
+        if args.source.resolve() != ROOT / "results/public":
+            ap.error("repository output requires --source results/public")
     targets = pd.read_csv(args.source / "all_targets.csv")
     for col in ("material", "material_production"):
         if col in targets:

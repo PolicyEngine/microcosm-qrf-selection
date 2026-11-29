@@ -55,7 +55,7 @@ import capture  # noqa: E402
 ROOT = HERE.parent
 PUF_H5 = Path.home() / ("PolicyEngine/_recovered/scratch-backup/893/route-a-rerun-20261018/"
                         "inputs/storage/puf_2024.h5")
-PUF_SHA256 = "7669f5b5"  # prefix of the materialized pin; full hash recorded in the report
+PUF_SHA256 = "7669f5b5"  # SHA-256 prefix of the materialized pin
 RELEASE_H5 = ROOT / "data/prod/us/populace_us_2024.h5"
 SEED, N_ESTIMATORS = 0, 32
 

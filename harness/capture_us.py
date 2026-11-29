@@ -172,7 +172,7 @@ def stage_scf_auto_loans(tables, frame):
     for c in result.columns:
         for entity, table in tables.items():
             if c in table.columns and len(table) == len(result):
-                link = "household_id" if entity == "household" else f"person_household_id"
+                link = "household_id" if entity == "household" else "person_household_id"
                 w = (table["household_weight"] if entity == "household"
                      else household_weight_of(table, tables, link))
                 checks.append(compare(result[c], table[c], w, f"{c} ({entity})"))

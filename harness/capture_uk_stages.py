@@ -162,7 +162,6 @@ def spi_stage1():
     bootstrap repeats tape records, so each row's group is its tape record:
     folds and halves keep a record's copies together.
     """
-    import pandas as pd
     from microcosm.build.uk_runtime import spi_income as SI
 
     stage = stage_spec("hmrc_spi_income_spine")

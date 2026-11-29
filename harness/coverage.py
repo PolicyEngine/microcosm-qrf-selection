@@ -11,7 +11,8 @@ Rows come from two sources:
 
 Each row gets one status:
 
-- ``measured``: a same-tree result (``results/all_targets.csv``);
+- ``measured``: a target processed by the same-tree harness
+  (``results/all_targets.csv``), including suppressed targets without a usable contrast;
 - ``measured_as``: measured under the name the QRF fit uses;
 - ``derived``: computed from measured draws, so it inherits their selection;
 - ``binary_zero``: a QRF target with one positive value, whose positive

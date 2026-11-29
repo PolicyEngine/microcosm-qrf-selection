@@ -67,7 +67,7 @@ RESULT_PREFIXES = ("sel_", "prod_", "own_", "adaptive_", "honest_", "effect",
                    "residual_", "vs_reported", "pinball", "coverage", "material",
                    "selection", "ratio", "honest fills", "min_samples_leaf",
                    "weighted_leaves", "mass_effect", "smoothing", "contrast", "n_fit",
-                   "estimated")
+                   "estimated", "note")
 #: Donor-count columns, blanked on rows kept without a training donor count.
 COUNT_PREFIXES = ("n_fit",)
 #: Columns that hold a target's selection measure, one per result file. A
@@ -80,8 +80,7 @@ def public_targets(df: pd.DataFrame) -> pd.DataFrame:
 
     Every UK production recipient set is rows of the build frame, which holds
     the SPI-channel households, so no UK production-side number is public.
-    Reported totals of held-out UK folds are survey-donor totals (FRS, LCFS,
-    WAS, ETB, NTS), not release totals: they stay.
+    UK held-out results retain relative measures and omit absolute totals.
     """
     out = df.loc[~df["key"].isin(SPI_DONOR_KEYS)].copy()
     prod = [c for c in out.columns if "prod_" in c or c == "material_production"]
@@ -245,6 +244,9 @@ def main() -> None:
     ap.add_argument("--private-dir", type=Path,
                     default=Path.home() / "reviews/microcosm-selection-2026-11-07-private")
     args = ap.parse_args()
+    args.private_dir = args.private_dir.resolve()
+    if args.private_dir.is_relative_to(ROOT):
+        ap.error("--private-dir must be outside the repository")
     PUBLIC.mkdir(parents=True, exist_ok=True)
     args.private_dir.mkdir(parents=True, exist_ok=True)
     targets = pd.read_csv(ROOT / "results/all_targets.csv")

@@ -57,8 +57,7 @@ def main() -> None:
     donor = H.load_acs_2022_rent_donor(ACS_H5)
     tables, frame = release_frame()
     with capture.recording() as caps:
-        rent = H.impute_us_pre_subsidy_rent(frame, donor, seed=0,
-                                           n_estimators=H._DEFAULT_N_ESTIMATORS)
+        H.impute_us_pre_subsidy_rent(frame, donor, seed=0, n_estimators=H._DEFAULT_N_ESTIMATORS)
     assert len(caps) == 1 and len(caps[0].recipients) == 1, (len(caps),)
     spec = caps[0]
     rec = spec.recipients[0]
