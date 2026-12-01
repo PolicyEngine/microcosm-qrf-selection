@@ -214,12 +214,18 @@ leaves through `apply` and bootstrap counts, never through stored samples;
 the stored-sample setting changes no split
 (`test_stored_leaf_samples_leave_trees_unchanged`), and on near-discrete
 targets `None` padded the stored samples to tens of gigabytes. For sign
-forests with at most 50,000 bootstrap rows, the harness checks its pooled
-total against quantile-forest's own `predict` with every sample stored.
+forests with at most 50,000 bootstrap rows, the harness also stores every leaf
+sample and records quantile-forest's own `predict` mean beside its pooled total
+(`own_forest_pool_mean_check`); `validate_cps.py` compares each with the earlier
+CPS MOOP run's saved pool mean and prints the relative difference.
 A target whose training fold holds one donor of a sign cannot pass the gate's
 stratified early-stopping split (HistGradientBoosting turns early stopping on
 above 10,000 rows). The harness drops that target from that fold's fit and
-records why. Every test
+records why. Each fit reads the `zero_atol` its capture recorded: the magnitude
+at or below which a value counts as zero. Every capture records 1e-6, which
+equals `DEFAULT_ZERO_ATOL` in Microcosm at 67ee2ddf3, the value the harness used
+before it read the capture's own, so reading it moves no reported number.
+Every test
 in `harness/tests` passes (`pytest harness/tests`, run on pull requests and
 pushes to `main`).
 

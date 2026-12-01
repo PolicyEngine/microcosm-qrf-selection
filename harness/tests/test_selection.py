@@ -19,6 +19,7 @@ Invariants checked:
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -32,6 +33,7 @@ from hypothesis import strategies as st
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
+import run_selection  # noqa: E402
 import selection as S  # noqa: E402
 
 PRIOR = Path(__file__).resolve().parents[1] / "vendor"  # qrf-moop-shortfall@dba3940
@@ -262,6 +264,41 @@ def test_stage_uses_the_captured_zero_tolerance(tmp_path):
     doc = S.run_stage("t", table, ["x1"], ["small"], "w", seed=1, n_estimators=2,
                       folds=2, out_path=tmp_path / "f.json", zero_atol=0.5)
     assert all(not fold["targets"]["small"]["signs"] for fold in doc["folds"])
+
+
+def test_main_forwards_the_captured_zero_tolerance(monkeypatch, tmp_path):
+    table = synthetic_table(50)
+    meta = {"weighted": True, "predictors": ["x1"], "targets": ["pos"], "seed": 3,
+            "n_estimators": 2, "zero_atol": 0.5}
+    recorded = {}
+
+    class _StageCalled(Exception):
+        pass
+
+    def record_stage(*args, **kwargs):
+        recorded.update(kwargs)
+        raise _StageCalled
+
+    monkeypatch.setattr(
+        run_selection, "load_inputs", lambda key, production: (table, meta, None, None))
+    monkeypatch.setattr(run_selection, "ROOT", tmp_path)
+    monkeypatch.setattr(run_selection.S, "run_stage", record_stage)
+    monkeypatch.setattr(sys, "argv", ["run_selection.py", "k", "--no-production"])
+
+    with pytest.raises(_StageCalled):
+        run_selection.main()
+    assert recorded["zero_atol"] == 0.5
+
+
+def test_stage_resumes_with_nan_in_meta(tmp_path):
+    table = synthetic_table(50)
+    args = ("t", table, ["x1"], ["pos"], "w")
+    kwargs = {"seed": 3, "n_estimators": 2, "folds": 2, "out_path": tmp_path / "nan.json",
+              "meta": {"production_recipients": {"weight_total": float("nan")}}}
+    first = S.run_stage(*args, **kwargs)
+    resumed = S.run_stage(*args, **kwargs)
+    assert len(first["folds"]) == 2
+    assert json.dumps(resumed["folds"], sort_keys=True) == json.dumps(first["folds"], sort_keys=True)
 
 
 def test_production_set_equal_to_heldout_matches():

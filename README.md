@@ -5,8 +5,9 @@ hundreds of survey variables onto the population frame. Each amount forest
 fills its leaves with the same rows that chose its splits. This repository
 inventories the production QRF outputs and compares that adaptive fill with
 an honest fill of the same trees where the amount fit could be rebuilt. The
-harness splits the contrast into selection and smoothing on synthetic data.
-The estimated split fails its controls on real data. The harness also
+harness splits the contrast into selection and smoothing. The split is exact
+on synthetic data; on real data its estimate fails its controls, so the
+real-data split is not established. The harness also
 measures how four remedies change the totals and the quantile fit.
 
 Start with [REPORT.md](REPORT.md). `results/public/TABLES.md` lists every
@@ -58,6 +59,8 @@ requests and pushes to `main`.
 
 The measurements ran on Python 3.14.7 with the versions in
 `requirements.txt`, which pins Microcosm at 67ee2ddf3.
+`pyarrow` was pinned after the measurements, which read and wrote Parquet with
+an unpinned engine.
 
 ```bash
 uv venv --python 3.14.7 .venv

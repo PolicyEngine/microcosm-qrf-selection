@@ -951,6 +951,11 @@ def thin_train(train, groups, fraction, seed, fold):
     return out
 
 
+def _canonical_sha256(value) -> str:
+    """sha256 of canonical JSON; NaN compares equal to itself, unlike in ==."""
+    return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
+
+
 def run_stage(name, table, predictors, targets, weights, *, seed, n_estimators, out_path,
               groups=None, folds=5, variants=(1,), quantiles=False, only=None,
               fold_ids=None, fold_seeds=None, max_samples_leaf=None, meta=None,
@@ -977,7 +982,9 @@ def run_stage(name, table, predictors, targets, weights, *, seed, n_estimators, 
               "train_fraction": float(train_fraction)}
     if out_path.exists():
         doc = json.loads(out_path.read_text())
-        if doc.get("settings") != settings or any(doc.get(k) != v for k, v in header.items()):
+        if _canonical_sha256(
+            {"settings": doc.get("settings"), **{k: doc.get(k) for k in header}}
+        ) != _canonical_sha256({"settings": settings, **header}):
             raise ValueError(f"{out_path}: cannot verify matching run settings. Use a new --tag.")
     else:
         doc = {**header, "settings": settings, "folds": []}
